@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ChaciLand</title>
+<style>
+body { font-family: sans-serif; margin:0; background:#fafafa; }
+#gameCanvas { display:block; margin:0 auto; border:1px solid #ccc; background:#fff; }
+#hud { display:flex; justify-content:space-around; padding:10px; background:#eee; flex-wrap: wrap; }
+button { margin:5px; padding:10px; }
+#messages { height:50px; text-align:center; color:#c00; margin-top:10px; }
+</style>
+</head>
+<body>
+<div id="hud">
+<div id="study-info"><h3>Study Stream</h3>Resources: <span id="study-res">0</span><br>Base HP: <span id="study-base">100</span><br>
+<button onclick="spawnUnit('study','smart')">Spawn Smart Kid (5)</button>
+<button onclick="spawnUnit('study','genius')">Spawn Genius (10)</button></div>
+<div id="chill-info"><h3>Chill Stream</h3>Resources: <span id="chill-res">0</span><br>Base HP: <span id="chill-base">100</span><br>
+<button onclick="spawnUnit('chill','slacker')">Spawn Slacker (5)</button>
+<button onclick="spawnUnit('chill','party')">Spawn Party Animal (10)</button></div>
+</div>
+<canvas id="gameCanvas" width="800" height="200"></canvas>
+<div id="messages"></div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const bases = {study:{x:20, hp:100}, chill:{x:780, hp:100}};
+const units = [];
+const resources = {study:0, chill:0};
+const unitTypes = {
+smart: {hp:10, speed:1.2, dmg:1, cost:5, color:'blue'},
+genius:{hp:20, speed:0.8, dmg:3, cost:10, color:'purple'},
+slacker:{hp:10, speed:-1.2, dmg:1, cost:5, color:'green'},
+party:{hp:20, speed:-0.8, dmg:3, cost:10, color:'orange'}
+};
+function spawnUnit(side,type) {
+const t=unitTypes[type];
+if(resources[side] < t.cost) return;
+resources[side]-=t.cost;
+units.push({
+side: side,
+hp: t.hp,
+dmg: t.dmg,
+speed: side==='study'? t.speed : -Math.abs(t.speed),
+x: side==='study'? bases.study.x + 10 : bases.chill.x - 10,
+type: type,
+color: t.color
+});
+updateResourceDisplay();
+}
+function updateResourceDisplay(){
+document.getElementById('study-res').textContent = resources.study;
+document.getElementById('chill-res').textContent = resources.chill;
+}
+function gainResources(){
+resources.study+=1;
+resources.chill+=1;
+updateResourceDisplay();
+}
+function update() {
+ctx.clearRect(0,0,canvas.width,canvas.height);
+// draw bases
+ctx.fillStyle='red';
+ctx.fillRect(bases.study.x-5, 80, 10,40);
+ctx.fillRect(bases.chill.x-5, 80, 10,40);
+// draw health bars
+document.getElementById('study-base').textContent = bases.study.hp;
+document.getElementById('chill-base').textContent = bases.chill.hp;
+// update units
+for(let i=0;i<units.length;i++){
+const u = units[i];
+u.x += u.speed;
+if(u.side==='study' && u.x>=bases.chill.x-10){
+bases.chill.hp -= u.dmg;
+u.hp=0;
+} else if(u.side==='chill' && u.x<=bases.study.x+10){
+bases.study.hp -= u.dmg;
+u.hp=0;
+}
+}
+// collisions
+for(let i=0;i<units.length;i++){
+for(let j=i+1;j<units.length;j++){
+const a=units[i], b=units[j];
+if(a.side!==b.side && Math.abs(a.x - b.x) < 5){
+const tempDamageA = a.dmg;
+const tempDamageB = b.dmg;
+a.hp -= tempDamageB;
+b.hp -= tempDamageA;
+}
+}
+}
+// remove dead
+for(let i=units.length-1;i>=0;i--){
+if(units[i].hp<=0){
+units.splice(i,1);
+}
+}
+// draw units
+units.forEach(u=>{
+ctx.fillStyle=u.color;
+ctx.fillRect(u.x-3,100,6,6);
+});
+if(bases.study.hp<=0 || bases.chill.hp<=0){
+clearInterval(gameInterval);
+clearInterval(resourceInterval);
+clearInterval(eventInterval);
+document.getElementById('messages').textContent = (bases.study.hp<=0?'Chill':'Study') + ' wins!';
+}
+}
+const gameInterval = setInterval(update, 50);
+const resourceInterval = setInterval(gainResources, 1000);
+// random events
+function randomEvent(){
+const events=[
+{msg:'Exam week! Study gets +10 resources', act:()=>{resources.study+=10; updateResourceDisplay();}},
+{msg:'Concert time! Chill gets +10 resources', act:()=>{resources.chill+=10; updateResourceDisplay();}},
+{msg:'Corruption scandal! Both bases lose 5 HP', act:()=>{bases.study.hp-=5; bases.chill.hp-=5;}},
+{msg:'Extra lectures! Study units cost half for 10s', act:()=>{unitTypes.smart.cost=3; unitTypes.genius.cost=5; setTimeout(()=>{unitTypes.smart.cost=5; unitTypes.genius.cost=10;},10000);}},
+{msg:'Party crackdown! Chill units cost half for 10s', act:()=>{unitTypes.slacker.cost=3; unitTypes.party.cost=5; setTimeout(()=>{unitTypes.slacker.cost=5; unitTypes.party.cost=10;},10000);}}
+];
+const e=events[Math.floor(Math.random()*events.length)];
+document.getElementById('messages').textContent=e.msg;
+e.act();
+setTimeout(()=>{document.getElementById('messages').textContent='';},5000);
+}
+const eventInterval = setInterval(randomEvent,30000);
+</script>
+</body>
+</html>
